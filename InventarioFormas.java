@@ -8,19 +8,20 @@ import oracle.forms.jdapi.*;
 public class InventarioFormas {
 
     static class FormStats {
-        int numBloques;
-        int totalItems;
-        int visibles;
-        int masters;
-        int details;
-        int programUnits;
-        boolean tieneMenus;
+        int numBloques = 0;
+        int totalItems = 0;
+        int visibles = 0;
+        int masters = 0;
+        int details = 0;
+        int programUnits = 0;
+        boolean tieneMenus = false;
+		String nombreForma;
+		String categoria;
         Set<String> found = new TreeSet<>();
     }
 
     public static void main(String[] args) throws Exception {
 		
-		int forma = 1;
 
         System.setOut(new PrintStream(System.out, true, "UTF-8"));
 
@@ -40,27 +41,28 @@ public class InventarioFormas {
             System.out.println("No se encontraron archivos .xml ni .fmb en " + dir.getAbsolutePath());
             return;
         }
-
+		
+		System.out.println("Nombre;Bloques;TotalItems;ItemsVisibles;Menus;Maestros;Detalles;UnidadesPrograma;Categoria");
+		FormStats stats = new FormStats();
         for (File file : files) {
-            FormStats stats = new FormStats();
-
+			
             if (file.getName().toLowerCase().endsWith(".xml")) {
                 procesarXML(file, stats);
-				clasificar(stats);
-				System.out.println("===============================");
             } else if (file.getName().toLowerCase().endsWith(".fmb")) {
-				System.out.println("\n===============================");
-				System.out.println("Procesando forma #" + forma + "  " + file.getName());
-				forma ++;
                 procesarFMB(file, stats);
             }
-        }
+			if (file.getName().toLowerCase().endsWith(".xml")){
+				clasificar(stats);
+				System.out.println(stats.nombreForma + ";" + stats.numBloques + ";" + stats.totalItems + ";" + stats.visibles + ";" + (stats.tieneMenus ? "Si" : "No") + ";" + stats.masters + ";" + stats.details + ";" + stats.programUnits + ";" + stats.categoria);
+			}
+		}
     }
 
     // ---------------- ARCHIVOS .FMB ----------------
     public static void procesarFMB(File fmbFile, FormStats stats) throws Exception {
         FormModule formModule = FormModule.open(fmbFile.getAbsolutePath());
-
+		
+		stats.visibles = 0;
         int visibles = 0;
         JdapiIterator blcks = formModule.getBlocks();
         while (blcks.hasNext()) {
@@ -73,13 +75,12 @@ public class InventarioFormas {
             }
         }
         stats.visibles = visibles;
-        System.out.println("Numero de items visibles: " + visibles);
-
         formModule.destroy();
     }
 
     // ---------------- ARCHIVOS .XML ----------------
     public static void procesarXML(File xmlFile, FormStats stats) throws Exception {
+		String nombreForma;
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
         dbf.setNamespaceAware(true);
         DocumentBuilder db = dbf.newDocumentBuilder();
@@ -128,13 +129,10 @@ public class InventarioFormas {
         String[] keywords = {"webutil", "ole", "excel", "word", "msword", "outlook", "activex", "office",
                 "xls", "xlsx", "csv", "webutil_client", "webutil.file", "webutil_host"};
         for (String k : keywords) if (allText.contains(k)) stats.found.add(k);
-
-        System.out.println("Numero de bloques: " + stats.numBloques);
-        System.out.println("Numero total de items: " + stats.totalItems);
-        System.out.println("Tiene menus: " + (stats.tieneMenus ? "Si" : "No"));
-        System.out.println("  Bloques MAESTROS: " + stats.masters);
-        System.out.println("  Bloques DETALLE: " + stats.details);
-        System.out.println("Program Units: " + stats.programUnits);
+		
+		nombreForma = xmlFile.getName();
+		stats.nombreForma = nombreForma;
+		
         if (!stats.found.isEmpty()) {
             System.out.println("Interaccion con Office/WebUtil/OLE detectada: Si");
             System.out.println("Palabras claves: " + String.join(", ", stats.found));
@@ -142,7 +140,7 @@ public class InventarioFormas {
     }
 
     // ---------------- CLASIFICACIÓN SEGÚN CRITERIOS ----------------
-    private static void clasificar(FormStats stats) {
+    public static void clasificar(FormStats stats) {
         String categoria;
 
         if (stats.numBloques <= 2) {
@@ -177,9 +175,10 @@ public class InventarioFormas {
         } else if (subeMedia && categoria.equals("Baja")) {
             categoria = "Media";
         }
-
-        System.out.println("\nClasificacion segun criterios: " + categoria);
+		stats.categoria = categoria;			
     }
+	
+	
 	// ----------------- FIND BY TAG OR TYPE PARA LAS ETIQUETAS ----------------------
     private static List<Node> findByTypeOrTag(Document doc, XPath xp, String tokenUpper) throws Exception {
         String UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
